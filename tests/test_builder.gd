@@ -1,0 +1,67 @@
+extends TestCase
+
+var board := Baseplate.new()
+var builder := Builder.new()
+
+
+func _ready() -> void:
+	add_child(builder)
+	add_child(board)
+	builder.set_board(board)
+
+
+# Tap straight down onto a stud cell.
+func tap(cell: Vector2i) -> void:
+	await get_tree().physics_frame
+	var pos := board.to_global(board.brick_position(cell, Vector2i.ONE, 0))
+	builder.aim({origin = pos + Vector3.UP, direction = Vector3.DOWN})
+	builder.act()
+
+
+func test_place_and_stack() -> void:
+	builder.type = BrickType.all[3]
+	await tap(Vector2i(4, 4))
+	await tap(Vector2i(4, 4))
+	check_eq(board.bricks.size(), 2)
+	check_eq(board.bricks[0].cell, Vector2i(4, 4))
+	check_eq(board.bricks[1].level, 3)
+
+
+func test_brick_stays_on_board() -> void:
+	builder.type = BrickType.all[4]
+	await tap(Vector2i(15, 15))
+	check_eq(board.bricks[0].cell, Vector2i(14, 12))
+
+
+func test_undo() -> void:
+	builder.type = BrickType.all[0]
+	await tap(Vector2i(1, 1))
+	await tap(Vector2i(8, 8))
+	builder.undo()
+	check_eq(board.bricks.size(), 1)
+	check_eq(board.bricks[0].cell, Vector2i(1, 1))
+
+
+func test_remove_and_paint() -> void:
+	builder.type = BrickType.all[0]
+	await tap(Vector2i(3, 3))
+	await tap(Vector2i(6, 6))
+	builder.mode = Builder.Mode.PAINT
+	builder.color = Lego.COLORS[1]
+	await tap(Vector2i(3, 3))
+	check_eq(board.bricks[0].color, Lego.COLORS[1])
+	builder.mode = Builder.Mode.REMOVE
+	await tap(Vector2i(6, 6))
+	check_eq(board.bricks.size(), 1)
+
+
+func test_knock_down() -> void:
+	await tap(Vector2i(5, 5))
+	await tap(Vector2i(5, 5))
+	var brick: Brick = board.bricks[1]
+	builder.knock_down()
+	check(board.bricks.is_empty())
+	for i in 30:
+		await get_tree().physics_frame
+	check(not brick.freeze)
+	check(brick.position.y != board.brick_position(Vector2i(5, 5), Vector2i(2, 4), 3).y, "brick did not move")
