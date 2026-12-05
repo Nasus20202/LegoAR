@@ -40,7 +40,11 @@ jobs:
           echo ~/godot >> $GITHUB_PATH
 
       - run: tools/get_pocketar.sh
-      - run: godot --headless --path . --import
+      # PocketAR 0.0.2 crashes when the editor unloads it on exit, after the import is done.
+      - name: Import
+        run: |
+          godot --headless --path . --import || true
+          grep -q '"Baseplate"' .godot/global_script_class_cache.cfg
 
       # The scene test needs real rendering: virtual X server and Mesa's software Vulkan.
       - name: Tests
