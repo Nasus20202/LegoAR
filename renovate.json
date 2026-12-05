@@ -1,15 +1,31 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["github>Nasus20202/renovate"],
+  "platformAutomerge": true,
+  "automergeType": "pr",
+  "automergeStrategy": "squash",
   "packageRules": [
     {
-      "description": "PocketAR is 0.0.x, every release can break the API; the phone has to be checked by hand",
-      "matchDepNames": ["doublesymmetry/pocketar"],
+      "description": "GitHub Actions are covered by CI, merge everything but majors",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
+      "automerge": true
+    },
+    {
+      "description": "Godot patch releases are safe once tests and the APK build pass; minors can change the export",
+      "matchDepNames": ["godotengine/godot"],
+      "matchUpdateTypes": ["patch"],
+      "automerge": true
+    },
+    {
+      "description": "Godot minor and major updates have to be tried on the phone first",
+      "matchDepNames": ["godotengine/godot"],
+      "matchUpdateTypes": ["minor", "major"],
       "automerge": false
     },
     {
-      "description": "Godot editor and export templates must be the same version",
-      "matchDepNames": ["godotengine/godot"],
+      "description": "PocketAR is 0.0.x, every release can break the API and CI can't run AR; check on the phone",
+      "matchDepNames": ["doublesymmetry/pocketar"],
       "automerge": false
     }
   ],
