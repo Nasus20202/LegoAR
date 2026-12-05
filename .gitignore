@@ -3,4 +3,5 @@
 /addons/pocketar/
 /build/
 *.apk
+*.keystore
 *.aab

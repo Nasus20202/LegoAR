@@ -12,6 +12,10 @@ Made with Godot 4.7.2 and [PocketAR](https://github.com/doublesymmetry/pocketar)
 - Knock down: the whole build falls apart with physics.
 - Sounds and small particle bursts for everything you do.
 
+## Download
+
+Every push to `main` builds an APK and publishes it under [Releases](https://github.com/Nasus20202/LegoAR/releases/latest).
+
 ## Setup
 
 Requires Godot 4.7.2+ with export templates, the Android SDK and JDK 17.
@@ -48,3 +52,11 @@ Or press the Android button in the top right of the editor.
 | `scripts/sfx.gd` | Sounds (autoload) |
 
 The sounds are generated with `tools/make_sounds.sh` (needs SoX).
+
+## Tests
+
+```sh
+godot --path . --script res://tests/run.gd
+```
+
+They cover the stud grid, stacking, undo, painting, knocking down and placing the board on the recorded table. CI runs them on every push, then builds the APK and checks it has the AR plugin and camera permission. The app isn't started on an emulator in CI: PocketAR is arm64 only and the x86_64 emulator's ARM translation crashes in Vulkan.
