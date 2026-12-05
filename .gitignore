@@ -1,0 +1,6 @@
+.godot/
+/android/
+/addons/pocketar/
+/build/
+*.apk
+*.aab
