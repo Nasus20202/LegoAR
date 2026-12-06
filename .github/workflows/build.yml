@@ -38,6 +38,8 @@ jobs:
           mkdir -p ~/.local/share/godot/export_templates
           ln -sfn ~/godot/templates ~/.local/share/godot/export_templates/$GODOT_VERSION.stable
           echo ~/godot >> $GITHUB_PATH
+          # Gradle 8.11.1 in Godot's Android template can't run on the runner's default Java 25.
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> $GITHUB_ENV
 
       - run: tools/get_pocketar.sh
       # PocketAR 0.0.2 crashes when the editor unloads it on exit, after the import is done.
