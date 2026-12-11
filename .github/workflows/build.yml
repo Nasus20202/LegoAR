@@ -13,7 +13,7 @@ concurrency:
 
 env:
   # renovate: datasource=github-releases depName=godotengine/godot extractVersion=^(?<version>.+)-stable$
-  GODOT_VERSION: 4.7.2
+  GODOT_VERSION: 4.8
 
 jobs:
   build:
