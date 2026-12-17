@@ -24,6 +24,7 @@ func test_place_board_and_build() -> void:
 	main._place_board(center)
 	check(main.board != null, "no board")
 	check(main.get_node("%Tools").visible)
+	check_eq(main.ar.plane_finding_mode, PocketAR.PLANE_FINDING_DISABLED)
 
 	await get_tree().physics_frame
 	main.builder.aim(main.ar.screen_to_ray(center))
@@ -36,6 +37,7 @@ func test_place_board_and_build() -> void:
 	main._remove_board()
 	check(main.board == null)
 	check(not main.get_node("%Tools").visible)
+	check_eq(main.ar.plane_finding_mode, PocketAR.PLANE_FINDING_HORIZONTAL)
 
 
 func test_tap_next_to_table_does_nothing() -> void:

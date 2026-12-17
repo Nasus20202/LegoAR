@@ -16,6 +16,8 @@ var pointer := Vector2.INF
 
 
 func _ready() -> void:
+	# ARCore delivers camera frames at 30 fps; rendering faster only redraws the same frame.
+	Engine.max_fps = 30
 	_setup_hud()
 	_start_ar()
 
@@ -23,6 +25,8 @@ func _ready() -> void:
 func _start_ar() -> void:
 	ar = preload("res://addons/pocketar/ar_view.tscn").instantiate()
 	ar.plane_finding_mode = PocketAR.PLANE_FINDING_HORIZONTAL
+	# Set before the view enters the tree: changing it later restarts the session.
+	ar.camera_quality = PocketAR.BALANCED
 	if OS.get_name() == "Android":
 		ar.backend = ARView.Backend.ARCORE
 	else:
@@ -49,6 +53,8 @@ func _start_ar() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-60, 30, 0)
 	sun.shadow_enabled = true
+	# One split is enough for a 2 m shadow range.
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 2.0
 	ar.scene_root.add_child(sun)
 
@@ -94,6 +100,8 @@ func _place_board(point: Vector2) -> void:
 		board_root = board
 
 	builder.set_board(board)
+	# The board is anchored, so stop looking for more planes.
+	ar.plane_finding_mode = PocketAR.PLANE_FINDING_DISABLED
 	planes.hide()
 	%Tools.show()
 	Sfx.play("baseplate")
@@ -110,6 +118,7 @@ func _remove_board() -> void:
 		board_root.queue_free()
 	board = null
 	board_root = null
+	ar.plane_finding_mode = PocketAR.PLANE_FINDING_HORIZONTAL
 	planes.show()
 	%Tools.hide()
 	_update_status()
