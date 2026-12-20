@@ -52,7 +52,7 @@ func test_place_board_and_build() -> void:
 
 	main.get_node("%Smaller").pressed.emit()
 	check_eq(main.board.size, 8)
-	check_eq(main.get_node("%BoardSize").text, "Board 8x8")
+	check_eq(main.get_node("%BoardSize").text, "8×8")
 	check(main.get_node("%Smaller").disabled)
 	main.get_node("%Bigger").pressed.emit()
 	check_eq(main.board.size, 16)
@@ -63,6 +63,48 @@ func test_place_board_and_build() -> void:
 	check(not main.get_node("%Act").visible)
 	check(not main.get_node("%Tools").visible)
 	check_eq(main.ar.plane_finding_mode, PocketAR.PLANE_FINDING_HORIZONTAL)
+
+
+func test_status_is_not_one_word_per_line() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	await frames(5)
+	main._show_status("Aim with the crosshair and tap Place, or tap where the brick goes.")
+	await frames(2)
+	var status: Label = main.status
+	check(status.get_line_count() <= 3, "%d lines" % status.get_line_count())
+	check(status.size.x > main.size.x / 2, str(status.size))
+
+
+func test_drag_brick_strip() -> void:
+	await frames(5)
+	var strip: ScrollContainer = main.get_node("%BrickScroll")
+	main.get_node("%Tools").show()
+	await frames(3)
+	var picked: BrickType = main.builder.type
+	var button: Button = main._brick_buttons[1]
+	var start := button.get_global_rect().get_center()
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = start
+	press.button_mask = MOUSE_BUTTON_MASK_LEFT
+	main.get_viewport().push_input(press)
+	for i in 10:
+		var move := InputEventMouseMotion.new()
+		move.position = start - Vector2(10 * (i + 1), 0)
+		move.relative = Vector2(-10, 0)
+		move.button_mask = MOUSE_BUTTON_MASK_LEFT
+		main.get_viewport().push_input(move)
+	var release := press.duplicate()
+	release.pressed = false
+	release.button_mask = 0
+	release.position = start - Vector2(100, 0)
+	main.get_viewport().push_input(release)
+	await frames(2)
+	check(strip.scroll_horizontal > 0, "did not scroll")
+	check_eq(main.builder.type, picked)
+	check(main._brick_buttons[BrickType.all.find(picked)].button_pressed)
 
 
 func test_tap_next_to_table_does_nothing() -> void:

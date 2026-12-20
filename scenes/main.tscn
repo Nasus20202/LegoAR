@@ -34,8 +34,9 @@ mouse_filter = 2
 [node name="Status" type="Label" parent="HUD/Layout"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 4
 horizontal_alignment = 1
-autowrap_mode = 2
+autowrap_mode = 3
 
 [node name="Retry" type="Button" parent="HUD/Layout"]
 unique_name_in_owner = true
@@ -100,37 +101,25 @@ toggle_mode = true
 button_group = SubResource("Modes")
 text = "Shoot"
 
-[node name="Shape" type="HBoxContainer" parent="HUD/Layout/Tools/Rows"]
+[node name="BrickRow" type="HBoxContainer" parent="HUD/Layout/Tools/Rows"]
+unique_name_in_owner = true
 layout_mode = 2
 
-[node name="Bricks" type="OptionButton" parent="HUD/Layout/Tools/Rows/Shape"]
+[node name="BrickScroll" type="ScrollContainer" parent="HUD/Layout/Tools/Rows/BrickRow"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
+horizontal_scroll_mode = 3
+vertical_scroll_mode = 0
 
-[node name="Rotate" type="Button" parent="HUD/Layout/Tools/Rows/Shape"]
+[node name="Bricks" type="HBoxContainer" parent="HUD/Layout/Tools/Rows/BrickRow/BrickScroll"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Rotate"
 
-[node name="Board" type="HBoxContainer" parent="HUD/Layout/Tools/Rows"]
-layout_mode = 2
-
-[node name="BoardSize" type="Label" parent="HUD/Layout/Tools/Rows/Board"]
+[node name="Rotate" type="Button" parent="HUD/Layout/Tools/Rows/BrickRow"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 3
-text = "Board 16x16"
-
-[node name="Smaller" type="Button" parent="HUD/Layout/Tools/Rows/Board"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Smaller"
-
-[node name="Bigger" type="Button" parent="HUD/Layout/Tools/Rows/Board"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Bigger"
+text = "Turn"
 
 [node name="Colors" type="HBoxContainer" parent="HUD/Layout/Tools/Rows"]
 unique_name_in_owner = true
@@ -151,7 +140,36 @@ layout_mode = 2
 size_flags_horizontal = 3
 text = "Knock down"
 
-[node name="NewBoard" type="Button" parent="HUD/Layout/Tools/Rows/Actions"]
+[node name="BoardMenu" type="Button" parent="HUD/Layout/Tools/Rows/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+toggle_mode = true
+text = "Board"
+
+[node name="Board" type="HBoxContainer" parent="HUD/Layout/Tools/Rows"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+
+[node name="Smaller" type="Button" parent="HUD/Layout/Tools/Rows/Board"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "-"
+
+[node name="BoardSize" type="Label" parent="HUD/Layout/Tools/Rows/Board"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "16×16"
+horizontal_alignment = 1
+
+[node name="Bigger" type="Button" parent="HUD/Layout/Tools/Rows/Board"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+"
+
+[node name="NewBoard" type="Button" parent="HUD/Layout/Tools/Rows/Board"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3

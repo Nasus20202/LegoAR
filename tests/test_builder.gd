@@ -129,6 +129,14 @@ func test_shoot_brings_down_what_it_held_up() -> void:
 	check_eq(board.bricks[0].type.name, "2x4")
 
 
+func test_undo_state() -> void:
+	check(not builder.can_undo())
+	await tap(Vector2i(3, 3))
+	check(builder.can_undo())
+	builder.undo()
+	check(not builder.can_undo())
+
+
 func test_shot_hits_exactly_where_aimed() -> void:
 	builder.type = BrickType.named("1x1")
 	for i in 3:
