@@ -3,7 +3,14 @@ extends Control
 # No camera on desktop, so there we replay a recorded table from PocketAR's sample instead.
 const FIXTURE := "res://fixtures/table.jsonl"
 
+const MODE_HINTS: Array[String] = [
+	"Aim with the crosshair and tap Place, or tap where the brick goes.",
+	"Aim at a brick and tap Remove.",
+	"Pick a colour, then aim at a brick and tap Paint.",
+	"Aim the crosshair at a brick and tap Fire. What it held up falls too.",
+]
 const ACT_LABELS: Array[String] = ["Place", "Remove", "Paint", "Fire"]
+const ACT_COLORS: Array[Color] = [Color("f2cd37"), Color("c91a09"), Color("0055bf"), Color("fe8a18")]
 
 var ar: ARView
 var planes: ARPlaneVisualizer
@@ -14,6 +21,8 @@ var pointer := Vector2.INF
 var ui_scale := 1.0
 var crosshair := Crosshair.new()
 var _hint_id := 0
+var _strip_drag := 0.0
+var _brick_buttons: Array[Button] = []
 
 @onready var builder: Builder = $Builder
 @onready var hud: MarginContainer = $HUD
@@ -95,7 +104,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _update_board_size() -> void:
-	%BoardSize.text = "Board %dx%d" % [board.size, board.size]
+	%BoardSize.text = "%d×%d" % [board.size, board.size]
 	%Bigger.disabled = not board.can_grow()
 	%Smaller.disabled = not board.can_shrink()
 
@@ -104,11 +113,14 @@ func _update_board_size() -> void:
 func _hint(text: String, seconds := 3.0) -> void:
 	_hint_id += 1
 	var id := _hint_id
-	status.text = text
-	status.show()
+	_show_status(text)
 	await get_tree().create_timer(seconds).timeout
 	if id == _hint_id:
 		_update_status()
+
+
+func _update_undo() -> void:
+	%Undo.disabled = not builder.can_undo()
 
 
 func _act_at_crosshair() -> void:
@@ -124,6 +136,21 @@ func _act_at_crosshair() -> void:
 func _set_mode(mode: Builder.Mode) -> void:
 	builder.mode = mode
 	%Act.text = ACT_LABELS[mode]
+	var color := ACT_COLORS[mode]
+	var text_color := UiTheme.INK if color.get_luminance() > 0.5 else Color.WHITE
+	for state in ["normal", "hover", "pressed", "hover_pressed"]:
+		var fill := color.lightened(0.1) if state.begins_with("hover") else color
+		var box := UiTheme.box(fill, 32 * ui_scale, 12 * ui_scale)
+		box.shadow_color = Color(0, 0, 0, 0.35)
+		box.shadow_size = roundi(6 * ui_scale)
+		%Act.add_theme_stylebox_override(state, box)
+	for state in ["font_color", "font_hover_color", "font_pressed_color",
+			"font_hover_pressed_color", "font_focus_color"]:
+		%Act.add_theme_color_override(state, text_color)
+	%BrickRow.visible = mode == Builder.Mode.BUILD
+	%Colors.visible = mode in [Builder.Mode.BUILD, Builder.Mode.PAINT]
+	if board:
+		_hint(MODE_HINTS[mode])
 
 
 func _place_board(point: Vector2) -> void:
@@ -151,9 +178,11 @@ func _place_board(point: Vector2) -> void:
 	crosshair.show()
 	pointer = ar.size / 2
 	_update_board_size()
+	_update_undo()
 	Sfx.play("baseplate")
 	Effects.puff(board, Vector3.ZERO, Baseplate.COLOR, 30, 0.3)
 	_update_status()
+	_hint(MODE_HINTS[builder.mode])
 
 
 func _remove_board() -> void:
@@ -204,10 +233,26 @@ func _update_status() -> void:
 			text = "Move the phone more slowly."
 		PocketAR.INSUFFICIENT_FEATURES:
 			text = "Point the camera at something with more detail."
-	status.text = text
-	status.visible = text != ""
+	_show_status(text)
 	%Retry.visible = OS.get_name() == "Android" and ar.session_state in [
 		PocketAR.NEEDS_INSTALL, PocketAR.PERMISSION_DENIED, PocketAR.FAILED]
+
+
+# A centred label that wraps shrinks to its longest word, so give it the width of its text,
+# up to the width of the screen.
+func _show_status(text: String) -> void:
+	status.text = text
+	status.visible = text != ""
+	if text == "":
+		return
+	var box := status.get_theme_stylebox("normal")
+	var font := status.get_theme_font("font")
+	var font_size := status.get_theme_font_size("font_size")
+	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	width += box.get_margin(SIDE_LEFT) + box.get_margin(SIDE_RIGHT) + 2
+	var margins := hud.get_theme_constant("margin_left") + hud.get_theme_constant("margin_right")
+	var room := hud.size.x - margins
+	status.custom_minimum_size.x = minf(width, room)
 
 
 # The app draws over the whole screen, under the selfie camera and the system bars too (see
@@ -229,8 +274,9 @@ func _fit_hud() -> void:
 func _setup_hud() -> void:
 	# Godot doesn't scale the UI by itself, so size it from the screen density.
 	ui_scale = maxf(1.0, DisplayServer.screen_get_dpi() / 160.0)
-	hud.theme = Theme.new()
-	hud.theme.default_font_size = roundi(16 * ui_scale)
+	hud.theme = UiTheme.make(ui_scale)
+	var pill := UiTheme.box(UiTheme.PANEL, 16 * ui_scale, 8 * ui_scale)
+	status.add_theme_stylebox_override("normal", pill)
 	_fit_hud()
 	get_viewport().size_changed.connect(_fit_hud)
 
@@ -239,41 +285,49 @@ func _setup_hud() -> void:
 	%Paint.pressed.connect(_set_mode.bind(Builder.Mode.PAINT))
 	%Shoot.pressed.connect(_set_mode.bind(Builder.Mode.SHOOT))
 	%Act.pressed.connect(_act_at_crosshair)
-	%Act.custom_minimum_size = Vector2(120, 56) * ui_scale
-	%Act.add_theme_font_size_override("font_size", roundi(20 * ui_scale))
+	%Act.custom_minimum_size = Vector2(140, 60) * ui_scale
+	%Act.add_theme_font_size_override("font_size", roundi(22 * ui_scale))
 	%Rotate.pressed.connect(builder.rotate)
+	%BoardMenu.toggled.connect(func(on: bool) -> void: %Board.visible = on)
 	%Bigger.pressed.connect(_on_bigger)
 	%Smaller.pressed.connect(_on_smaller)
+	for b in [%Smaller, %Bigger]:
+		b.custom_minimum_size = Vector2.ONE * 44 * ui_scale
 	%Undo.pressed.connect(builder.undo)
 	%KnockDown.pressed.connect(builder.knock_down)
-	%NewBoard.pressed.connect(_remove_board)
+	%NewBoard.pressed.connect(_on_move_board)
 	%Retry.pressed.connect(func() -> void: Engine.get_singleton("PocketARPlugin").requestSession())
+	builder.changed.connect(_update_undo)
+	_set_mode(builder.mode)
+	_setup_brick_picker()
+	_setup_colors()
 
-	for type in BrickType.all:
-		%Bricks.add_item(type.name)
-	%Bricks.select(BrickType.all.find(builder.type))
-	%Bricks.item_selected.connect(func(i: int) -> void: builder.type = BrickType.all[i])
 
+func _setup_brick_picker() -> void:
 	var group := ButtonGroup.new()
-	for color in Lego.COLORS:
+	var buttons: Array[Button] = []
+	for type in BrickType.all:
 		var button := Button.new()
 		button.toggle_mode = true
 		button.button_group = group
-		button.button_pressed = color == builder.color
-		button.custom_minimum_size = Vector2.ONE * 36 * ui_scale
-		button.size_flags_horizontal = SIZE_EXPAND_FILL
-		for state in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
-			var box := StyleBoxFlat.new()
-			box.bg_color = color
-			box.set_corner_radius_all(roundi(6 * ui_scale))
-			if state.contains("pressed"):
-				box.set_border_width_all(roundi(3 * ui_scale))
-				box.border_color = Color.WHITE
-			if state == "focus":
-				box.draw_center = false
-			button.add_theme_stylebox_override(state, box)
-		button.pressed.connect(func() -> void: builder.color = color)
-		%Colors.add_child(button)
+		button.button_pressed = type == builder.type
+		button.text = type.name
+		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		button.expand_icon = true
+		button.custom_minimum_size = Vector2(76, 84) * ui_scale
+		button.add_theme_font_size_override("font_size", roundi(12 * ui_scale))
+		# The buttons take the touch, so the strip is scrolled from here. A drag isn't a pick.
+		button.gui_input.connect(_on_strip_input)
+		button.button_down.connect(func() -> void: _strip_drag = 0.0)
+		button.pressed.connect(_on_brick_picked.bind(type))
+		%Bricks.add_child(button)
+		buttons.append(button)
+	_brick_buttons = buttons
+	var pictures := await Thumbnails.render(self, BrickType.all, roundi(96 * ui_scale))
+	for i in pictures.size():
+		if is_instance_valid(buttons[i]):
+			buttons[i].icon = pictures[i]
 
 
 func _on_bigger() -> void:
@@ -285,3 +339,45 @@ func _on_smaller() -> void:
 	if not builder.shrink_board():
 		_hint("Clear the edge of the board first.")
 	_update_board_size()
+
+
+func _on_move_board() -> void:
+	%BoardMenu.button_pressed = false
+	_remove_board()
+
+
+func _on_brick_picked(type: BrickType) -> void:
+	if _strip_drag > 12 * ui_scale:
+		_brick_buttons[BrickType.all.find(builder.type)].button_pressed = true
+	else:
+		builder.type = type
+
+
+func _on_strip_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		%BrickScroll.scroll_horizontal -= roundi(event.relative.x)
+		_strip_drag += absf(event.relative.x)
+
+
+func _setup_colors() -> void:
+	var group := ButtonGroup.new()
+	for color in Lego.COLORS:
+		var button := Button.new()
+		button.toggle_mode = true
+		button.button_group = group
+		button.button_pressed = color == builder.color
+		button.custom_minimum_size = Vector2.ONE * 40 * ui_scale
+		button.size_flags_horizontal = SIZE_EXPAND_FILL
+		for state in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+			var box := StyleBoxFlat.new()
+			box.bg_color = color
+			box.set_corner_radius_all(roundi(20 * ui_scale))
+			box.anti_aliasing = true
+			if state.contains("pressed"):
+				box.set_border_width_all(roundi(4 * ui_scale))
+				box.border_color = Color.WHITE
+			if state == "focus":
+				box.draw_center = false
+			button.add_theme_stylebox_override(state, box)
+		button.pressed.connect(func() -> void: builder.color = color)
+		%Colors.add_child(button)

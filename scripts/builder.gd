@@ -3,9 +3,12 @@ extends Node
 
 # Everything you can do to the bricks on the board.
 
+signal changed
+
 enum Mode { BUILD, REMOVE, PAINT, SHOOT }
 
 const MAX_LEVEL := 60
+const BLOCKED := Color(1, 0.15, 0.1)
 # Shots: range in metres, bullet speed and the push a hit brick gets in metres per second.
 const RANGE := 5.0
 const BULLET_SPEED := 12.0
@@ -37,6 +40,7 @@ func set_board(b: Baseplate) -> void:
 		_ghost.get_parent().remove_child(_ghost)
 	if board:
 		board.add_child(_ghost)
+	changed.emit()
 
 
 # ray comes from ARView.screen_to_ray()
@@ -68,6 +72,8 @@ func act() -> void:
 				board.add_brick(brick, _ghost_cell, _ghost_level)
 				_history.append(brick)
 				Sfx.play("place")
+				Sfx.buzz(12)
+				changed.emit()
 				Effects.puff(board, brick.position, color)
 		Mode.REMOVE:
 			if _target:
@@ -77,6 +83,7 @@ func act() -> void:
 				_target.paint(color)
 				_target.highlight(true)
 				Sfx.play("paint")
+				Sfx.buzz(12)
 				Effects.puff(board, _target.position, color)
 		Mode.SHOOT:
 			_shoot()
@@ -109,12 +116,17 @@ func _resized() -> void:
 	Effects.puff(board, Vector3.ZERO, Baseplate.COLOR, 30, board.size * Lego.STUD / 2)
 
 
+func can_undo() -> bool:
+	return board != null and _history.any(func(b: Brick) -> bool: return b in board.bricks)
+
+
 func undo() -> void:
 	while not _history.is_empty():
 		var brick: Brick = _history.pop_back()
 		if brick in board.bricks:
 			_remove(brick)
-			return
+			break
+	changed.emit()
 
 
 func knock_down() -> void:
@@ -127,7 +139,9 @@ func knock_down() -> void:
 	board.bricks.clear()
 	_history.clear()
 	_target = null
+	changed.emit()
 	Sfx.play("demolish")
+	Sfx.buzz(80)
 	Effects.puff(board, Vector3.ZERO, Color.WHITE, 40, 0.5)
 
 
@@ -139,12 +153,13 @@ func _aim_ghost(point: Vector3, normal: Vector3) -> void:
 	cell = cell.clamp(Vector2i.ZERO, Vector2i(board.size, board.size) - footprint)
 
 	var level := board.level_at(cell, footprint)
-	if level + type.plates > MAX_LEVEL or not board.can_place(cell, footprint, level):
-		return
-	_ghost_cell = cell
-	_ghost_level = level
+	# Show where it would go even when it can't, in red, so it's clear why nothing happens.
+	var ok := level + type.plates <= MAX_LEVEL and board.can_place(cell, footprint, level)
+	if ok:
+		_ghost_cell = cell
+		_ghost_level = level
 	_ghost.mesh = type.mesh
-	_ghost.material_override = Lego.material(color, true)
+	_ghost.material_override = Lego.material(color if ok else BLOCKED, true)
 	_ghost.position = board.brick_position(cell, footprint, level)
 	_ghost.rotation.y = turns * PI / 2
 	_ghost.show()
@@ -161,6 +176,7 @@ func _shoot() -> void:
 	var hit := board.get_world_3d().direct_space_state.intersect_ray(query)
 	var to: Vector3 = hit.position if hit else from + dir * RANGE
 	Sfx.play("shoot")
+	Sfx.buzz(20)
 
 	var muzzle := from + dir * 0.05
 	var camera := board.get_viewport().get_camera_3d()
@@ -189,7 +205,9 @@ func _shot_down(brick: Brick, dir: Vector3, point: Vector3) -> void:
 		if b != brick:
 			b.knock_down(dir * b.mass * randf_range(0.05, 0.2))
 	Sfx.play("knock")
+	Sfx.buzz(35)
 	Effects.puff(board, board.to_local(point), brick.color, 12, 0.25)
+	changed.emit()
 
 
 func _remove(brick: Brick) -> void:
@@ -197,8 +215,10 @@ func _remove(brick: Brick) -> void:
 	if brick == _target:
 		_target = null
 	Sfx.play("remove")
+	Sfx.buzz(12)
 	Effects.puff(board, brick.position, brick.color)
 	brick.queue_free()
+	changed.emit()
 
 
 func _set_target(brick: Brick) -> void:

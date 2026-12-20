@@ -6,11 +6,13 @@ Made with Godot 4.7.2 and [PocketAR](https://github.com/doublesymmetry/pocketar)
 
 ## What it does
 
-- Point the phone at a table, then tap it to put down a 16x16 baseplate.
-- Build: place bricks that snap to the studs and stack. Rotate, pick from 8 shapes and 7 colours.
+- Point the phone at a table, then tap it to put down a 16x16 baseplate. Make it bigger or smaller, from 8x8 to 48x48, without losing what you built.
+- Build: place bricks that snap to the studs and stack. Turn them, pick from 17 shapes (bricks, plates, tiles, slopes, round bricks) and 7 colours. Nothing goes on a tile or on the sloped part of a slope.
+- Tap where a brick should go, or aim the crosshair by moving the phone and press Place.
 - Remove or repaint bricks, and undo.
-- Knock down: the whole build falls apart with physics.
-- Sounds and small particle bursts for everything you do.
+- Shoot: fire at your build like a gun, along the crosshair. The brick you hit spins off and whatever it held up falls, with physics.
+- Knock down: the whole build falls apart at once.
+- Sounds, small particle bursts and short vibrations for everything you do.
 
 ## Download
 
@@ -43,12 +45,15 @@ Or press the Android button in the top right of the editor.
 | File | |
 | --- | --- |
 | `scripts/main.gd` | AR session, input, placing the baseplate, HUD |
-| `scripts/builder.gd` | Build, remove, paint, undo, knock down |
-| `scripts/baseplate.gd` | The board and its stud grid |
+| `scripts/builder.gd` | Build, remove, paint, shoot, undo, knock down |
+| `scripts/baseplate.gd` | The board, its stud grid and resizing it |
 | `scripts/brick.gd` | One brick |
 | `scripts/brick_type.gd` | Brick shapes |
 | `scripts/lego.gd` | Sizes, colours, mesh generation |
-| `scripts/effects.gd` | Particles |
+| `scripts/crosshair.gd` | Crosshair in the middle of the screen |
+| `scripts/effects.gd` | Particles and bullet tracers |
+| `scripts/thumbnails.gd` | Pictures of the bricks for the brick picker |
+| `scripts/ui_theme.gd` | The HUD's look |
 | `scripts/sfx.gd` | Sounds (autoload) |
 
 The sounds are generated with `tools/make_sounds.sh` (needs SoX).
@@ -59,4 +64,4 @@ The sounds are generated with `tools/make_sounds.sh` (needs SoX).
 godot --path . --script res://tests/run.gd
 ```
 
-They cover the stud grid, stacking, undo, painting, knocking down and placing the board on the recorded table. CI runs them on every push, then builds the APK and checks it has the AR plugin and camera permission. The app isn't started on an emulator in CI: PocketAR is arm64 only and the x86_64 emulator's ARM translation crashes in Vulkan.
+They cover the stud grid, stacking, resizing the board, the new shapes, undo, painting, knocking down and placing the board on the recorded table. CI runs them on every push, then builds the APK and checks it has the AR plugin and camera permission. The app isn't started on an emulator in CI: PocketAR is arm64 only and the x86_64 emulator's ARM translation crashes in Vulkan.

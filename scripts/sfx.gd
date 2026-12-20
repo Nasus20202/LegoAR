@@ -16,3 +16,8 @@ func play(sound: String) -> void:
 	var player: AudioStreamPlayer = _players[sound]
 	player.pitch_scale = randf_range(0.92, 1.08)
 	player.play()
+
+
+func buzz(ms: int) -> void:
+	if OS.has_feature("mobile"):
+		Input.vibrate_handheld(ms)
