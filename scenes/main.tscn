@@ -49,6 +49,13 @@ layout_mode = 2
 size_flags_vertical = 3
 mouse_filter = 2
 
+[node name="Act" type="Button" parent="HUD/Layout"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 8
+text = "Place"
+
 [node name="Tools" type="PanelContainer" parent="HUD/Layout"]
 unique_name_in_owner = true
 visible = false
@@ -84,6 +91,14 @@ size_flags_horizontal = 3
 toggle_mode = true
 button_group = SubResource("Modes")
 text = "Paint"
+
+[node name="Shoot" type="Button" parent="HUD/Layout/Tools/Rows/Modes"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+toggle_mode = true
+button_group = SubResource("Modes")
+text = "Shoot"
 
 [node name="Shape" type="HBoxContainer" parent="HUD/Layout/Tools/Rows"]
 layout_mode = 2

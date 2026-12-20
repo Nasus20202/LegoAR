@@ -144,3 +144,22 @@ func test_slope_faces_outwards() -> void:
 			bottom += 1
 	check(sloped >= 2, "no sloped faces")
 	check(bottom >= 2, "no bottom")
+
+
+func test_loosened_by_follows_support() -> void:
+	var one := BrickType.named("1x1")
+	var wide := BrickType.named("1x4")
+	# two pillars with a bridge across, and a brick on top of the bridge
+	var left := Brick.new(one, Color.RED)
+	var right := Brick.new(one, Color.RED)
+	var bridge := Brick.new(wide, Color.RED, 1)
+	var top := Brick.new(one, Color.RED)
+	var lone := Brick.new(one, Color.RED)
+	board.add_brick(left, Vector2i(0, 0), 0)
+	board.add_brick(right, Vector2i(3, 0), 0)
+	board.add_brick(bridge, Vector2i(0, 0), 3)
+	board.add_brick(top, Vector2i(1, 0), 6)
+	board.add_brick(lone, Vector2i(8, 8), 0)
+	check_eq(board.loosened_by(left), [left] as Array[Brick])
+	check_eq(board.loosened_by(bridge), [bridge, top] as Array[Brick])
+	check_eq(board.loosened_by(lone), [lone] as Array[Brick])

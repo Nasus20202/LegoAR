@@ -34,6 +34,22 @@ func test_place_board_and_build() -> void:
 	check_eq(main.board.bricks.size(), 2)
 	check_eq(main.board.bricks[1].level, 3)
 
+	# The Place button acts on the crosshair in the middle of the screen.
+	# The recorded camera looks down at the front of the stack, so remove a brick it can see.
+	var act: Button = main.get_node("%Act")
+	check(act.visible)
+	main.get_node("%Undo").pressed.emit()
+	main.get_node("%Undo").pressed.emit()
+	main.get_node("%Rotate").pressed.emit()
+	act.pressed.emit()
+	check_eq(main.board.bricks.size(), 1)
+	main.get_node("%Remove").pressed.emit()
+	check_eq(act.text, "Remove")
+	# the new brick is in the physics world from the next physics frame
+	await get_tree().physics_frame
+	act.pressed.emit()
+	check(main.board.bricks.is_empty())
+
 	main.get_node("%Smaller").pressed.emit()
 	check_eq(main.board.size, 8)
 	check_eq(main.get_node("%BoardSize").text, "Board 8x8")
@@ -44,6 +60,7 @@ func test_place_board_and_build() -> void:
 
 	main._remove_board()
 	check(main.board == null)
+	check(not main.get_node("%Act").visible)
 	check(not main.get_node("%Tools").visible)
 	check_eq(main.ar.plane_finding_mode, PocketAR.PLANE_FINDING_HORIZONTAL)
 

@@ -106,3 +106,42 @@ func test_shrink_refused_with_bricks_on_edge() -> void:
 	builder.undo()
 	check(builder.shrink_board())
 	check_eq(board.size, 8)
+
+
+func test_shoot_brings_down_what_it_held_up() -> void:
+	builder.type = BrickType.named("1x1")
+	for i in 3:
+		await tap(Vector2i(4, 4))
+	builder.type = BrickType.named("2x4")
+	await tap(Vector2i(10, 10))
+	check_eq(board.bricks.size(), 4)
+	await get_tree().physics_frame
+	builder.mode = Builder.Mode.SHOOT
+	# from the side, at the bottom brick of the tower
+	var bottom := board.brick_position(Vector2i(4, 4), Vector2i.ONE, 0)
+	var target := board.to_global(bottom + Vector3(0, 0.012, 0))
+	var from := target + Vector3(0.3, 0, 0)
+	builder.aim({origin = from, direction = (target - from).normalized()})
+	builder.act()
+	for i in 30:
+		await get_tree().physics_frame
+	check_eq(board.bricks.size(), 1)
+	check_eq(board.bricks[0].type.name, "2x4")
+
+
+func test_shot_hits_exactly_where_aimed() -> void:
+	builder.type = BrickType.named("1x1")
+	for i in 3:
+		await tap(Vector2i(6, 6))
+	await get_tree().physics_frame
+	builder.mode = Builder.Mode.SHOOT
+	# 1.5 m away, slightly from above, at the top brick only
+	var top := board.brick_position(Vector2i(6, 6), Vector2i.ONE, 6)
+	var target := board.to_global(top + Vector3(0, 0.014, 0))
+	var from := target + Vector3(1.2, 0.3, 0.85)
+	builder.aim({origin = from, direction = (target - from).normalized()})
+	builder.act()
+	for i in 20:
+		await get_tree().physics_frame
+	check_eq(board.bricks.size(), 2)
+	check_eq(board.level_at(Vector2i(6, 6), Vector2i.ONE), 6)

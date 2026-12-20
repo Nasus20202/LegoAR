@@ -24,3 +24,33 @@ static func puff(parent: Node3D, pos: Vector3, color: Color, amount := 10, speed
 	parent.add_child(p)
 	p.emitting = true
 	p.finished.connect(p.queue_free)
+
+
+# A bright streak flying from one point to another, like a bullet's tracer. Waits until it lands.
+static func tracer(parent: Node3D, from: Vector3, to: Vector3, speed: float) -> void:
+	var length := Lego.STUD * 3
+	var streak := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 0.0012
+	mesh.bottom_radius = 0.0012
+	mesh.height = length
+	mesh.radial_segments = 6
+	mesh.rings = 0
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color("fff1a8")
+	mesh.material = mat
+	streak.mesh = mesh
+	streak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(streak)
+
+	var dir := (to - from).normalized()
+	# the cylinder is along y; turn it to point along the shot
+	var basis := Basis()
+	if absf(dir.dot(Vector3.UP)) < 0.999:
+		basis = Basis(Quaternion(Vector3.UP, dir))
+	streak.global_transform = Transform3D(basis, from)
+	var tween := streak.create_tween()
+	tween.tween_property(streak, "global_position", to, maxf(from.distance_to(to) / speed, 0.01))
+	await tween.finished
+	streak.queue_free()

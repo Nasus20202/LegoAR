@@ -109,6 +109,30 @@ func can_place(cell: Vector2i, footprint: Vector2i, level: int) -> bool:
 	return true
 
 
+# The brick and every brick that only it held up, directly or through others.
+# A brick resting on something else too stays put, like a bridge with one pillar left.
+func loosened_by(brick: Brick) -> Array[Brick]:
+	var loose: Array[Brick] = [brick]
+	var changed := true
+	while changed:
+		changed = false
+		for b in bricks:
+			if b in loose or b.level == 0:
+				continue
+			var held := false
+			var area := Rect2i(b.cell, b.footprint())
+			for s in bricks:
+				if s in loose or s.top() != b.level:
+					continue
+				if area.intersects(Rect2i(s.cell, s.footprint())):
+					held = true
+					break
+			if not held:
+				loose.append(b)
+				changed = true
+	return loose
+
+
 func brick_position(cell: Vector2i, footprint: Vector2i, level: int) -> Vector3:
 	var center := Vector2(cell) + Vector2(footprint) / 2.0 - Vector2(size, size) / 2.0
 	return Vector3(center.x * Lego.STUD, (level + 1) * Lego.PLATE, center.y * Lego.STUD)

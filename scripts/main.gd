@@ -3,6 +3,8 @@ extends Control
 # No camera on desktop, so there we replay a recorded table from PocketAR's sample instead.
 const FIXTURE := "res://fixtures/table.jsonl"
 
+const ACT_LABELS: Array[String] = ["Place", "Remove", "Paint", "Fire"]
+
 var ar: ARView
 var planes: ARPlaneVisualizer
 var anchor: ARAnchorTracker
@@ -10,6 +12,7 @@ var board: Baseplate
 var board_root: Node3D
 var pointer := Vector2.INF
 var ui_scale := 1.0
+var crosshair := Crosshair.new()
 var _hint_id := 0
 
 @onready var builder: Builder = $Builder
@@ -50,6 +53,9 @@ func _start_ar() -> void:
 	ar.session_generation_changed.connect(_on_new_session)
 	add_child(ar)
 	ar.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	crosshair.ui_scale = ui_scale
+	crosshair.hide()
+	ar.hud.add_child(crosshair)
 	hud.reparent(ar.hud)
 
 	var sun := DirectionalLight3D.new()
@@ -83,6 +89,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			builder.act()
 		else:
 			_place_board(pointer)
+		# A finger doesn't hover, so once it lifts the preview goes back to the crosshair.
+		if event.device == InputEvent.DEVICE_ID_EMULATION:
+			pointer = ar.size / 2
 
 
 func _update_board_size() -> void:
@@ -100,6 +109,21 @@ func _hint(text: String, seconds := 3.0) -> void:
 	await get_tree().create_timer(seconds).timeout
 	if id == _hint_id:
 		_update_status()
+
+
+func _act_at_crosshair() -> void:
+	if board == null:
+		return
+	pointer = ar.size / 2
+	builder.aim(ar.screen_to_ray(pointer))
+	builder.act()
+	if builder.mode == Builder.Mode.SHOOT:
+		crosshair.kick()
+
+
+func _set_mode(mode: Builder.Mode) -> void:
+	builder.mode = mode
+	%Act.text = ACT_LABELS[mode]
 
 
 func _place_board(point: Vector2) -> void:
@@ -123,6 +147,9 @@ func _place_board(point: Vector2) -> void:
 	ar.plane_finding_mode = PocketAR.PLANE_FINDING_DISABLED
 	planes.hide()
 	%Tools.show()
+	%Act.show()
+	crosshair.show()
+	pointer = ar.size / 2
 	_update_board_size()
 	Sfx.play("baseplate")
 	Effects.puff(board, Vector3.ZERO, Baseplate.COLOR, 30, 0.3)
@@ -141,6 +168,8 @@ func _remove_board() -> void:
 	ar.plane_finding_mode = PocketAR.PLANE_FINDING_HORIZONTAL
 	planes.show()
 	%Tools.hide()
+	%Act.hide()
+	crosshair.hide()
 	_update_status()
 
 
@@ -205,9 +234,13 @@ func _setup_hud() -> void:
 	_fit_hud()
 	get_viewport().size_changed.connect(_fit_hud)
 
-	%Build.pressed.connect(func() -> void: builder.mode = Builder.Mode.BUILD)
-	%Remove.pressed.connect(func() -> void: builder.mode = Builder.Mode.REMOVE)
-	%Paint.pressed.connect(func() -> void: builder.mode = Builder.Mode.PAINT)
+	%Build.pressed.connect(_set_mode.bind(Builder.Mode.BUILD))
+	%Remove.pressed.connect(_set_mode.bind(Builder.Mode.REMOVE))
+	%Paint.pressed.connect(_set_mode.bind(Builder.Mode.PAINT))
+	%Shoot.pressed.connect(_set_mode.bind(Builder.Mode.SHOOT))
+	%Act.pressed.connect(_act_at_crosshair)
+	%Act.custom_minimum_size = Vector2(120, 56) * ui_scale
+	%Act.add_theme_font_size_override("font_size", roundi(20 * ui_scale))
 	%Rotate.pressed.connect(builder.rotate)
 	%Bigger.pressed.connect(_on_bigger)
 	%Smaller.pressed.connect(_on_smaller)

@@ -3,9 +3,13 @@ extends Node
 
 # Everything you can do to the bricks on the board.
 
-enum Mode { BUILD, REMOVE, PAINT }
+enum Mode { BUILD, REMOVE, PAINT, SHOOT }
 
 const MAX_LEVEL := 60
+# Shots: range in metres, bullet speed and the push a hit brick gets in metres per second.
+const RANGE := 5.0
+const BULLET_SPEED := 12.0
+const BULLET_PUSH := 2.0
 
 var board: Baseplate
 var mode := Mode.BUILD
@@ -18,6 +22,7 @@ var _ghost_cell: Vector2i
 var _ghost_level := -1
 var _target: Brick
 var _history: Array[Brick] = []
+var _ray := {}
 
 
 func _ready() -> void:
@@ -39,7 +44,8 @@ func aim(ray: Dictionary) -> void:
 	_ghost.hide()
 	_ghost_level = -1
 	_set_target(null)
-	if board == null or ray.is_empty():
+	_ray = ray
+	if board == null or ray.is_empty() or mode == Mode.SHOOT:
 		return
 
 	var from: Vector3 = ray.origin
@@ -72,6 +78,8 @@ func act() -> void:
 				_target.highlight(true)
 				Sfx.play("paint")
 				Effects.puff(board, _target.position, color)
+		Mode.SHOOT:
+			_shoot()
 
 
 func rotate() -> void:
@@ -140,6 +148,48 @@ func _aim_ghost(point: Vector3, normal: Vector3) -> void:
 	_ghost.position = board.brick_position(cell, footprint, level)
 	_ghost.rotation.y = turns * PI / 2
 	_ghost.show()
+
+
+# Like a gun: the hit is found along the crosshair ray when fired, and lands with the tracer.
+func _shoot() -> void:
+	if board == null or _ray.is_empty():
+		return
+	var dir: Vector3 = _ray.direction.normalized()
+	var from: Vector3 = _ray.origin
+	var mask := 1 | 2 | Brick.DEBRIS_LAYER
+	var query := PhysicsRayQueryParameters3D.create(from, from + dir * RANGE, mask)
+	var hit := board.get_world_3d().direct_space_state.intersect_ray(query)
+	var to: Vector3 = hit.position if hit else from + dir * RANGE
+	Sfx.play("shoot")
+
+	var muzzle := from + dir * 0.05
+	var camera := board.get_viewport().get_camera_3d()
+	if camera:
+		muzzle = camera.global_transform * Vector3(0.015, -0.03, -0.06)
+	await Effects.tracer(board, muzzle, to, BULLET_SPEED)
+	if hit.is_empty() or not is_instance_valid(board) or not is_instance_valid(hit.collider):
+		return
+	var body: Object = hit.collider
+	if body is Brick and body in board.bricks:
+		_shot_down(body, dir, hit.position)
+	elif body is Brick and not body.freeze:
+		body.apply_impulse(dir * body.mass * BULLET_PUSH, hit.position - body.global_position)
+	else:
+		Effects.puff(board, board.to_local(hit.position), Color("ffd27f"), 6, 0.2)
+
+
+func _shot_down(brick: Brick, dir: Vector3, point: Vector3) -> void:
+	var loose := board.loosened_by(brick)
+	for b in loose:
+		board.bricks.erase(b)
+		if b == _target:
+			_target = null
+	brick.knock_down(dir * brick.mass * BULLET_PUSH, point - brick.global_position)
+	for b in loose:
+		if b != brick:
+			b.knock_down(dir * b.mass * randf_range(0.05, 0.2))
+	Sfx.play("knock")
+	Effects.puff(board, board.to_local(point), brick.color, 12, 0.25)
 
 
 func _remove(brick: Brick) -> void:
