@@ -4,7 +4,7 @@ var _players := {}
 
 
 func _ready() -> void:
-	for sound in ["baseplate", "place", "remove", "paint", "knock", "demolish"]:
+	for sound in ["baseplate", "place", "remove", "paint", "knock", "demolish", "shoot"]:
 		var player := AudioStreamPlayer.new()
 		player.stream = load("res://assets/sounds/%s.wav" % sound)
 		player.max_polyphony = 4

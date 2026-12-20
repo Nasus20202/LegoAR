@@ -62,14 +62,16 @@ func highlight(on: bool) -> void:
 	_mesh.material_override = Lego.material(color.lightened(0.4) if on else color)
 
 
-func knock_down(impulse: Vector3) -> void:
+func knock_down(impulse: Vector3, offset := Vector3.INF) -> void:
 	collision_layer = DEBRIS_LAYER
 	collision_mask = 1 | 2 | DEBRIS_LAYER
 	contact_monitor = true
 	max_contacts_reported = 1
 	body_entered.connect(_on_hit)
 	freeze = false
-	apply_impulse(impulse, Vector3(randf() - 0.5, 0.5, randf() - 0.5) * Lego.STUD)
+	if offset == Vector3.INF:
+		offset = Vector3(randf() - 0.5, 0.5, randf() - 0.5) * Lego.STUD
+	apply_impulse(impulse, offset)
 	get_tree().create_timer(8.0).timeout.connect(queue_free)
 
 
