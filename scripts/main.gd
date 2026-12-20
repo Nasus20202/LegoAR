@@ -9,6 +9,7 @@ var anchor: ARAnchorTracker
 var board: Baseplate
 var board_root: Node3D
 var pointer := Vector2.INF
+var ui_scale := 1.0
 var _hint_id := 0
 
 @onready var builder: Builder = $Builder
@@ -180,13 +181,29 @@ func _update_status() -> void:
 		PocketAR.NEEDS_INSTALL, PocketAR.PERMISSION_DENIED, PocketAR.FAILED]
 
 
+# The app draws over the whole screen, under the selfie camera and the system bars too (see
+# export_presets.cfg), so swiping the bars in doesn't resize the window and the AR view.
+# Only the HUD keeps out of the camera cutout.
+func _fit_hud() -> void:
+	var margin := roundi(12 * ui_scale)
+	var inset := {left = 0, top = 0, right = 0, bottom = 0}
+	if OS.has_feature("mobile"):
+		var screen := DisplayServer.screen_get_size()
+		var safe := DisplayServer.get_display_safe_area()
+		if safe.has_area():
+			inset = {left = safe.position.x, top = safe.position.y,
+				right = screen.x - safe.end.x, bottom = screen.y - safe.end.y}
+	for side in inset:
+		hud.add_theme_constant_override("margin_" + side, margin + maxi(0, inset[side]))
+
+
 func _setup_hud() -> void:
 	# Godot doesn't scale the UI by itself, so size it from the screen density.
-	var ui_scale := maxf(1.0, DisplayServer.screen_get_dpi() / 160.0)
+	ui_scale = maxf(1.0, DisplayServer.screen_get_dpi() / 160.0)
 	hud.theme = Theme.new()
 	hud.theme.default_font_size = roundi(16 * ui_scale)
-	for side in ["left", "top", "right", "bottom"]:
-		hud.add_theme_constant_override("margin_" + side, roundi(12 * ui_scale))
+	_fit_hud()
+	get_viewport().size_changed.connect(_fit_hud)
 
 	%Build.pressed.connect(func() -> void: builder.mode = Builder.Mode.BUILD)
 	%Remove.pressed.connect(func() -> void: builder.mode = Builder.Mode.REMOVE)
