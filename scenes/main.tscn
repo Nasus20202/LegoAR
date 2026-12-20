@@ -98,6 +98,25 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Rotate"
 
+[node name="Board" type="HBoxContainer" parent="HUD/Layout/Tools/Rows"]
+layout_mode = 2
+
+[node name="BoardSize" type="Label" parent="HUD/Layout/Tools/Rows/Board"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Board 16x16"
+
+[node name="Smaller" type="Button" parent="HUD/Layout/Tools/Rows/Board"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Smaller"
+
+[node name="Bigger" type="Button" parent="HUD/Layout/Tools/Rows/Board"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Bigger"
+
 [node name="Colors" type="HBoxContainer" parent="HUD/Layout/Tools/Rows"]
 unique_name_in_owner = true
 layout_mode = 2

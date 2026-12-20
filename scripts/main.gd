@@ -9,6 +9,7 @@ var anchor: ARAnchorTracker
 var board: Baseplate
 var board_root: Node3D
 var pointer := Vector2.INF
+var _hint_id := 0
 
 @onready var builder: Builder = $Builder
 @onready var hud: MarginContainer = $HUD
@@ -83,6 +84,23 @@ func _unhandled_input(event: InputEvent) -> void:
 			_place_board(pointer)
 
 
+func _update_board_size() -> void:
+	%BoardSize.text = "Board %dx%d" % [board.size, board.size]
+	%Bigger.disabled = not board.can_grow()
+	%Smaller.disabled = not board.can_shrink()
+
+
+# Shows a message in the status line for a moment.
+func _hint(text: String, seconds := 3.0) -> void:
+	_hint_id += 1
+	var id := _hint_id
+	status.text = text
+	status.show()
+	await get_tree().create_timer(seconds).timeout
+	if id == _hint_id:
+		_update_status()
+
+
 func _place_board(point: Vector2) -> void:
 	var hits := ar.raycast(point, PocketAR.ALIGNMENT_MASK_HORIZONTAL_UPWARD)
 	if hits.is_empty():
@@ -104,6 +122,7 @@ func _place_board(point: Vector2) -> void:
 	ar.plane_finding_mode = PocketAR.PLANE_FINDING_DISABLED
 	planes.hide()
 	%Tools.show()
+	_update_board_size()
 	Sfx.play("baseplate")
 	Effects.puff(board, Vector3.ZERO, Baseplate.COLOR, 30, 0.3)
 	_update_status()
@@ -172,7 +191,9 @@ func _setup_hud() -> void:
 	%Build.pressed.connect(func() -> void: builder.mode = Builder.Mode.BUILD)
 	%Remove.pressed.connect(func() -> void: builder.mode = Builder.Mode.REMOVE)
 	%Paint.pressed.connect(func() -> void: builder.mode = Builder.Mode.PAINT)
-	%Rotate.pressed.connect(func() -> void: builder.rotated = not builder.rotated)
+	%Rotate.pressed.connect(builder.rotate)
+	%Bigger.pressed.connect(_on_bigger)
+	%Smaller.pressed.connect(_on_smaller)
 	%Undo.pressed.connect(builder.undo)
 	%KnockDown.pressed.connect(builder.knock_down)
 	%NewBoard.pressed.connect(_remove_board)
@@ -203,3 +224,14 @@ func _setup_hud() -> void:
 			button.add_theme_stylebox_override(state, box)
 		button.pressed.connect(func() -> void: builder.color = color)
 		%Colors.add_child(button)
+
+
+func _on_bigger() -> void:
+	builder.grow_board()
+	_update_board_size()
+
+
+func _on_smaller() -> void:
+	if not builder.shrink_board():
+		_hint("Clear the edge of the board first.")
+	_update_board_size()

@@ -7,36 +7,46 @@ const DEBRIS_LAYER := 4
 
 var type: BrickType
 var color: Color
-var rotated: bool
+# quarter turns around the vertical axis, 0 to 3
+var turns: int
 var cell: Vector2i
 var level: int
 
 var _mesh := MeshInstance3D.new()
 
 
-func _init(type_: BrickType, color_: Color, rotated_: bool) -> void:
+func _init(type_: BrickType, color_: Color, turns_ := 0) -> void:
 	type = type_
-	rotated = rotated_
+	turns = turns_ % 4
 	freeze = true
 	freeze_mode = FREEZE_MODE_STATIC
 	mass = 0.002 * type.size.x * type.size.y * type.plates
 
 	var col := CollisionShape3D.new()
 	col.shape = type.shape
-	col.position.y = type.shape.size.y / 2
+	col.position = type.shape_offset
 	add_child(col)
 
 	_mesh.mesh = type.mesh
 	add_child(_mesh)
-	if rotated:
-		rotation.y = PI / 2
+	rotation.y = turns * PI / 2
 	paint(color_)
 
 
 func footprint() -> Vector2i:
-	if rotated:
-		return Vector2i(type.size.y, type.size.x)
-	return type.size
+	return BrickType.footprint(type, turns)
+
+
+func stud_cells() -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	var fp := footprint()
+	var turn := Basis(Vector3.UP, turns * PI / 2)
+	var centre := (Vector2(type.size) - Vector2.ONE) / 2.0
+	var turned_centre := (Vector2(fp) - Vector2.ONE) / 2.0
+	for stud in type.studs:
+		var p := turn * Vector3(stud.x - centre.x, 0, stud.y - centre.y)
+		cells.append(cell + Vector2i(roundi(p.x + turned_centre.x), roundi(p.z + turned_centre.y)))
+	return cells
 
 
 func top() -> int:
