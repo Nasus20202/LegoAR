@@ -9,9 +9,9 @@ const MAX_LEVEL := 60
 
 var board: Baseplate
 var mode := Mode.BUILD
-var type: BrickType = BrickType.all[4]
+var type: BrickType = BrickType.named("2x4")
 var color: Color = Lego.COLORS[0]
-var rotated := false
+var turns := 0
 
 var _ghost := MeshInstance3D.new()
 var _ghost_cell: Vector2i
@@ -58,7 +58,7 @@ func act() -> void:
 	match mode:
 		Mode.BUILD:
 			if _ghost_level >= 0:
-				var brick := Brick.new(type, color, rotated)
+				var brick := Brick.new(type, color, turns)
 				board.add_brick(brick, _ghost_cell, _ghost_level)
 				_history.append(brick)
 				Sfx.play("place")
@@ -72,6 +72,33 @@ func act() -> void:
 				_target.highlight(true)
 				Sfx.play("paint")
 				Effects.puff(board, _target.position, color)
+
+
+func rotate() -> void:
+	turns = (turns + 1) % 4
+
+
+func grow_board() -> void:
+	if board and board.grow():
+		_resized()
+
+
+# False when there are bricks on the edge that would be taken away.
+func shrink_board() -> bool:
+	if board == null or not board.can_shrink():
+		return true
+	if not board.shrink():
+		return false
+	_resized()
+	return true
+
+
+func _resized() -> void:
+	# the ghost's cell is from the old board
+	_ghost.hide()
+	_ghost_level = -1
+	Sfx.play("baseplate")
+	Effects.puff(board, Vector3.ZERO, Baseplate.COLOR, 30, board.size * Lego.STUD / 2)
 
 
 func undo() -> void:
@@ -97,21 +124,21 @@ func knock_down() -> void:
 
 
 func _aim_ghost(point: Vector3, normal: Vector3) -> void:
-	var footprint := Vector2i(type.size.y, type.size.x) if rotated else type.size
+	var footprint := BrickType.footprint(type, turns)
 	# move a bit off the surface so hitting the side of a brick picks the cell next to it
 	var cell := board.cell_at(board.to_local(point + normal * Lego.STUD * 0.3))
 	cell -= Vector2i((Vector2(footprint) - Vector2.ONE) / 2)
-	cell = cell.clamp(Vector2i.ZERO, Vector2i(Baseplate.SIZE, Baseplate.SIZE) - footprint)
+	cell = cell.clamp(Vector2i.ZERO, Vector2i(board.size, board.size) - footprint)
 
 	var level := board.level_at(cell, footprint)
-	if level + type.plates > MAX_LEVEL:
+	if level + type.plates > MAX_LEVEL or not board.can_place(cell, footprint, level):
 		return
 	_ghost_cell = cell
 	_ghost_level = level
 	_ghost.mesh = type.mesh
 	_ghost.material_override = Lego.material(color, true)
 	_ghost.position = board.brick_position(cell, footprint, level)
-	_ghost.rotation.y = PI / 2 if rotated else 0.0
+	_ghost.rotation.y = turns * PI / 2
 	_ghost.show()
 
 

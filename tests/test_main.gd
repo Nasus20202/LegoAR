@@ -34,6 +34,14 @@ func test_place_board_and_build() -> void:
 	check_eq(main.board.bricks.size(), 2)
 	check_eq(main.board.bricks[1].level, 3)
 
+	main.get_node("%Smaller").pressed.emit()
+	check_eq(main.board.size, 8)
+	check_eq(main.get_node("%BoardSize").text, "Board 8x8")
+	check(main.get_node("%Smaller").disabled)
+	main.get_node("%Bigger").pressed.emit()
+	check_eq(main.board.size, 16)
+	check(not main.get_node("%Smaller").disabled)
+
 	main._remove_board()
 	check(main.board == null)
 	check(not main.get_node("%Tools").visible)
